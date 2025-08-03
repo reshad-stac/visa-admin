@@ -30,10 +30,10 @@ export default function ClientForm({ client, onSuccess }: ClientFormProps) {
       firstName: client?.firstName || "",
       lastName: client?.lastName || "",
       email: client?.email || "",
-      phone: client?.phone || undefined,
-      dateOfBirth: client?.dateOfBirth || undefined,
-      nationality: client?.nationality || undefined,
-      passportNumber: client?.passportNumber || undefined,
+      phone: client?.phone || "",
+      dateOfBirth: client?.dateOfBirth || "",
+      nationality: client?.nationality || "",
+      passportNumber: client?.passportNumber || "",
     },
   });
 

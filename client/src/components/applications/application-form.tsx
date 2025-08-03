@@ -56,7 +56,7 @@ export default function ApplicationForm({ onSuccess }: ApplicationFormProps) {
       visaType: "",
       country: "",
       status: "pending",
-      notes: undefined,
+      notes: "",
     },
   });
 

@@ -50,6 +50,75 @@ export class MemStorage implements IStorage {
     this.clients = new Map();
     this.applications = new Map();
     this.documents = new Map();
+    
+    // Add some sample data for testing
+    this.initializeSampleData();
+  }
+
+  private async initializeSampleData() {
+    // Create sample clients
+    const client1 = await this.createClient({
+      firstName: "John",
+      lastName: "Doe", 
+      email: "john.doe@email.com",
+      phone: "+1-555-0123",
+      nationality: "American",
+      passportNumber: "A12345678",
+      dateOfBirth: "1985-06-15"
+    });
+
+    const client2 = await this.createClient({
+      firstName: "Jane",
+      lastName: "Smith",
+      email: "jane.smith@email.com", 
+      phone: "+1-555-0456",
+      nationality: "Canadian",
+      passportNumber: "C87654321",
+      dateOfBirth: "1990-03-22"
+    });
+
+    const client3 = await this.createClient({
+      firstName: "Ahmed",
+      lastName: "Hassan",
+      email: "ahmed.hassan@email.com",
+      phone: "+44-20-1234-5678",
+      nationality: "Egyptian",
+      passportNumber: "E98765432",
+      dateOfBirth: "1988-11-10"
+    });
+
+    // Create sample applications
+    await this.createApplication({
+      clientId: client1.id,
+      visaType: "Tourist Visa",
+      country: "United States",
+      status: "pending",
+      notes: "First time visitor, requesting 6-month tourist visa"
+    });
+
+    await this.createApplication({
+      clientId: client2.id,
+      visaType: "Business Visa", 
+      country: "Germany",
+      status: "under_review",
+      notes: "Business conference attendance, all documents submitted"
+    });
+
+    await this.createApplication({
+      clientId: client3.id,
+      visaType: "Student Visa",
+      country: "United Kingdom", 
+      status: "approved",
+      notes: "Masters program at Oxford University, approved for 2 years"
+    });
+
+    await this.createApplication({
+      clientId: client1.id,
+      visaType: "Work Visa",
+      country: "Canada",
+      status: "rejected", 
+      notes: "Insufficient work experience documentation"
+    });
   }
 
   // Client operations
