@@ -12,6 +12,8 @@ import Reports from "@/pages/reports";
 import Settings from "@/pages/settings";
 import Sidebar from "@/components/layout/sidebar";
 
+console.log("App component loading...");
+
 function Router() {
   return (
     <Switch>
@@ -27,19 +29,32 @@ function Router() {
 }
 
 function App() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <div className="flex h-screen bg-slate-50">
-          <Sidebar />
-          <main className="flex-1 overflow-auto">
-            <Router />
-          </main>
-        </div>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
-  );
+  console.log("App component rendering...");
+  
+  try {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <div className="flex h-screen bg-slate-50">
+            <Sidebar />
+            <main className="flex-1 overflow-auto">
+              <Router />
+            </main>
+          </div>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+  } catch (error) {
+    console.error("App render error:", error);
+    return (
+      <div style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>
+        <h1>Loading Error</h1>
+        <p>There was an error loading the application.</p>
+        <pre>{String(error)}</pre>
+      </div>
+    );
+  }
 }
 
 export default App;

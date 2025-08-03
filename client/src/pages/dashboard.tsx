@@ -32,6 +32,8 @@ interface ClientStats {
 }
 
 export default function Dashboard() {
+  console.log("Dashboard component rendering...");
+  
   const { data: applicationStats, isLoading: statsLoading } = useQuery<Stats>({
     queryKey: ["/api/stats/applications"],
   });
@@ -43,6 +45,8 @@ export default function Dashboard() {
   const { data: recentApplications, isLoading: applicationsLoading } = useQuery<ApplicationWithClient[]>({
     queryKey: ["/api/applications"],
   });
+  
+  console.log("Dashboard data:", { applicationStats, clientStats, recentApplications });
 
   const getStatusBadge = (status: string) => {
     const variants = {
