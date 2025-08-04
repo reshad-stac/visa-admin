@@ -33,8 +33,12 @@ interface VisaType {
 
 interface AttributeItem {
   id: number;
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
+  points?: string;
+  overview?: string;
+  notes?: string;
+  document_name?: string;
   created_at: string;
   updated_at: string;
 }
@@ -65,8 +69,8 @@ function CreateAttributeDialog({ type, isOpen, onClose, onCreated }: CreateAttri
 
   const getEndpoint = () => {
     switch (type) {
-      case 'process': return 'processes';
-      case 'overview': return 'overviews';
+      case 'process': return 'visa-process';
+      case 'overview': return 'visa-overview';
       case 'note': return 'notes';
       case 'document': return 'required-documents';
     }
@@ -81,9 +85,36 @@ function CreateAttributeDialog({ type, isOpen, onClose, onCreated }: CreateAttri
     }
   };
 
+  const getFieldName = () => {
+    switch (type) {
+      case 'process': return 'points';
+      case 'overview': return 'overview';
+      case 'note': return 'notes';
+      case 'document': return 'document_name';
+    }
+  };
+
   const createMutation = useMutation({
-    mutationFn: async (data: { title: string; description: string }) => {
-      return await apiRequest("POST", `https://spring.rexhad.co/api/admin/${getEndpoint()}/`, data);
+    mutationFn: async (data: Record<string, string>) => {
+      const token = localStorage.getItem('visa_admin_token');
+      if (!token) {
+        throw new Error('No authentication token found. Please log in again.');
+      }
+
+      const response = await fetch(`https://spring.rexhad.co/api/admin/${getEndpoint()}/`, {
+        method: "POST",
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`${response.status}: ${response.statusText} - ${errorText}`);
+      }
+      return response.json();
     },
     onSuccess: () => {
       toast({ title: "Success", description: `${getTypeLabel()} created successfully` });
@@ -100,7 +131,16 @@ function CreateAttributeDialog({ type, isOpen, onClose, onCreated }: CreateAttri
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    createMutation.mutate({ title: title.trim(), description: description.trim() });
+    
+    const fieldName = getFieldName();
+    const data: Record<string, string> = {};
+    data[fieldName] = title.trim();
+    
+    if (description.trim()) {
+      data.description = description.trim();
+    }
+    
+    createMutation.mutate(data);
   };
 
   const handleClose = () => {
@@ -217,12 +257,12 @@ export default function VisaTypes() {
 
   // Fetch attribute data for dropdowns
   const { data: processes = [] } = useQuery<AttributeItem[]>({
-    queryKey: ["https://spring.rexhad.co", "api", "admin", "processes"],
+    queryKey: ["https://spring.rexhad.co", "api", "admin", "visa-process"],
     enabled: !!token,
   });
 
   const { data: overviews = [] } = useQuery<AttributeItem[]>({
-    queryKey: ["https://spring.rexhad.co", "api", "admin", "overviews"],
+    queryKey: ["https://spring.rexhad.co", "api", "admin", "visa-overview"],
     enabled: !!token,
   });
 
@@ -534,27 +574,46 @@ export default function VisaTypes() {
                             Add New
                           </Button>
                         </FormLabel>
-                        <div className="space-y-2 max-h-32 overflow-y-auto border rounded p-2">
-                          {processes.map((process) => (
-                            <div key={process.id} className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`process-${process.id}`}
-                                checked={field.value?.includes(process.id.toString()) || false}
-                                onCheckedChange={(checked) => {
-                                  const currentIds = field.value || [];
-                                  if (checked) {
-                                    field.onChange([...currentIds, process.id.toString()]);
-                                  } else {
-                                    field.onChange(currentIds.filter(id => id !== process.id.toString()));
-                                  }
-                                }}
-                                data-testid={`checkbox-process-${process.id}`}
-                              />
-                              <label htmlFor={`process-${process.id}`} className="text-sm">
-                                {process.title}
-                              </label>
-                            </div>
-                          ))}
+                        <div className="space-y-2">
+                          <Select
+                            onValueChange={(value) => {
+                              const currentIds = field.value || [];
+                              if (!currentIds.includes(value)) {
+                                field.onChange([...currentIds, value]);
+                              }
+                            }}
+                          >
+                            <SelectTrigger data-testid="select-process">
+                              <SelectValue placeholder="Select visa processes..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {processes.map((process) => (
+                                <SelectItem key={process.id} value={process.id.toString()}>
+                                  {process.points || process.title || `Process ${process.id}`}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {/* Selected items display */}
+                          <div className="flex flex-wrap gap-1">
+                            {field.value?.map((id) => {
+                              const process = processes.find(p => p.id.toString() === id);
+                              return process ? (
+                                <Badge key={id} variant="secondary" className="text-xs">
+                                  {process.points || process.title || `Process ${process.id}`}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      field.onChange((field.value || []).filter(existingId => existingId !== id));
+                                    }}
+                                    className="ml-1 hover:text-red-500"
+                                  >
+                                    ×
+                                  </button>
+                                </Badge>
+                              ) : null;
+                            })}
+                          </div>
                         </div>
                         <FormMessage />
                       </FormItem>
@@ -578,27 +637,46 @@ export default function VisaTypes() {
                             Add New
                           </Button>
                         </FormLabel>
-                        <div className="space-y-2 max-h-32 overflow-y-auto border rounded p-2">
-                          {overviews.map((overview) => (
-                            <div key={overview.id} className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`overview-${overview.id}`}
-                                checked={field.value?.includes(overview.id.toString()) || false}
-                                onCheckedChange={(checked) => {
-                                  const currentIds = field.value || [];
-                                  if (checked) {
-                                    field.onChange([...currentIds, overview.id.toString()]);
-                                  } else {
-                                    field.onChange(currentIds.filter(id => id !== overview.id.toString()));
-                                  }
-                                }}
-                                data-testid={`checkbox-overview-${overview.id}`}
-                              />
-                              <label htmlFor={`overview-${overview.id}`} className="text-sm">
-                                {overview.title}
-                              </label>
-                            </div>
-                          ))}
+                        <div className="space-y-2">
+                          <Select
+                            onValueChange={(value) => {
+                              const currentIds = field.value || [];
+                              if (!currentIds.includes(value)) {
+                                field.onChange([...currentIds, value]);
+                              }
+                            }}
+                          >
+                            <SelectTrigger data-testid="select-overview">
+                              <SelectValue placeholder="Select visa overviews..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {overviews.map((overview) => (
+                                <SelectItem key={overview.id} value={overview.id.toString()}>
+                                  {overview.overview || overview.title || `Overview ${overview.id}`}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {/* Selected items display */}
+                          <div className="flex flex-wrap gap-1">
+                            {field.value?.map((id) => {
+                              const overview = overviews.find(o => o.id.toString() === id);
+                              return overview ? (
+                                <Badge key={id} variant="secondary" className="text-xs">
+                                  {overview.overview || overview.title || `Overview ${overview.id}`}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      field.onChange((field.value || []).filter(existingId => existingId !== id));
+                                    }}
+                                    className="ml-1 hover:text-red-500"
+                                  >
+                                    ×
+                                  </button>
+                                </Badge>
+                              ) : null;
+                            })}
+                          </div>
                         </div>
                         <FormMessage />
                       </FormItem>
@@ -624,27 +702,46 @@ export default function VisaTypes() {
                             Add New
                           </Button>
                         </FormLabel>
-                        <div className="space-y-2 max-h-32 overflow-y-auto border rounded p-2">
-                          {notes.map((note) => (
-                            <div key={note.id} className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`note-${note.id}`}
-                                checked={field.value?.includes(note.id.toString()) || false}
-                                onCheckedChange={(checked) => {
-                                  const currentIds = field.value || [];
-                                  if (checked) {
-                                    field.onChange([...currentIds, note.id.toString()]);
-                                  } else {
-                                    field.onChange(currentIds.filter(id => id !== note.id.toString()));
-                                  }
-                                }}
-                                data-testid={`checkbox-note-${note.id}`}
-                              />
-                              <label htmlFor={`note-${note.id}`} className="text-sm">
-                                {note.title}
-                              </label>
-                            </div>
-                          ))}
+                        <div className="space-y-2">
+                          <Select
+                            onValueChange={(value) => {
+                              const currentIds = field.value || [];
+                              if (!currentIds.includes(value)) {
+                                field.onChange([...currentIds, value]);
+                              }
+                            }}
+                          >
+                            <SelectTrigger data-testid="select-note">
+                              <SelectValue placeholder="Select notes..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {notes.map((note) => (
+                                <SelectItem key={note.id} value={note.id.toString()}>
+                                  {note.notes || note.title || `Note ${note.id}`}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {/* Selected items display */}
+                          <div className="flex flex-wrap gap-1">
+                            {field.value?.map((id) => {
+                              const note = notes.find(n => n.id.toString() === id);
+                              return note ? (
+                                <Badge key={id} variant="secondary" className="text-xs">
+                                  {note.notes || note.title || `Note ${note.id}`}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      field.onChange((field.value || []).filter(existingId => existingId !== id));
+                                    }}
+                                    className="ml-1 hover:text-red-500"
+                                  >
+                                    ×
+                                  </button>
+                                </Badge>
+                              ) : null;
+                            })}
+                          </div>
                         </div>
                         <FormMessage />
                       </FormItem>
@@ -668,27 +765,46 @@ export default function VisaTypes() {
                             Add New
                           </Button>
                         </FormLabel>
-                        <div className="space-y-2 max-h-32 overflow-y-auto border rounded p-2">
-                          {documents.map((document) => (
-                            <div key={document.id} className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`document-${document.id}`}
-                                checked={field.value?.includes(document.id.toString()) || false}
-                                onCheckedChange={(checked) => {
-                                  const currentIds = field.value || [];
-                                  if (checked) {
-                                    field.onChange([...currentIds, document.id.toString()]);
-                                  } else {
-                                    field.onChange(currentIds.filter(id => id !== document.id.toString()));
-                                  }
-                                }}
-                                data-testid={`checkbox-document-${document.id}`}
-                              />
-                              <label htmlFor={`document-${document.id}`} className="text-sm">
-                                {document.title}
-                              </label>
-                            </div>
-                          ))}
+                        <div className="space-y-2">
+                          <Select
+                            onValueChange={(value) => {
+                              const currentIds = field.value || [];
+                              if (!currentIds.includes(value)) {
+                                field.onChange([...currentIds, value]);
+                              }
+                            }}
+                          >
+                            <SelectTrigger data-testid="select-document">
+                              <SelectValue placeholder="Select required documents..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {documents.map((document) => (
+                                <SelectItem key={document.id} value={document.id.toString()}>
+                                  {document.document_name || document.title || `Document ${document.id}`}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {/* Selected items display */}
+                          <div className="flex flex-wrap gap-1">
+                            {field.value?.map((id) => {
+                              const document = documents.find(d => d.id.toString() === id);
+                              return document ? (
+                                <Badge key={id} variant="secondary" className="text-xs">
+                                  {document.document_name || document.title || `Document ${document.id}`}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      field.onChange((field.value || []).filter(existingId => existingId !== id));
+                                    }}
+                                    className="ml-1 hover:text-red-500"
+                                  >
+                                    ×
+                                  </button>
+                                </Badge>
+                              ) : null;
+                            })}
+                          </div>
                         </div>
                         <FormMessage />
                       </FormItem>
@@ -754,8 +870,8 @@ export default function VisaTypes() {
               // Invalidate queries to refresh the dropdown data
               queryClient.invalidateQueries({ 
                 queryKey: ["https://spring.rexhad.co", "api", "admin", 
-                  type === 'process' ? 'processes' : 
-                  type === 'overview' ? 'overviews' : 
+                  type === 'process' ? 'visa-process' : 
+                  type === 'overview' ? 'visa-overview' : 
                   type === 'note' ? 'notes' : 'required-documents'
                 ] 
               });
