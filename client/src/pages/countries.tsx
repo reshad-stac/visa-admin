@@ -8,12 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Edit, Plus, Upload, Eye, Globe } from "lucide-react";
+import { Trash2, Edit, Plus, Upload, Eye, Globe, FileText } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 interface Country {
   id: number;
@@ -41,6 +42,7 @@ export default function Countries() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   const { data: countries = [], isLoading } = useQuery<Country[]>({
     queryKey: ["https://spring.rexhad.co", "api", "admin", "countries"],
@@ -182,6 +184,10 @@ export default function Countries() {
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString();
+  };
+
+  const handleCreateVisa = (countryId: number, countryName: string) => {
+    setLocation(`/countries/${countryId}/visa-types?country=${encodeURIComponent(countryName)}`);
   };
 
   return (
@@ -409,6 +415,15 @@ export default function Countries() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end space-x-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleCreateVisa(country.id, country.name)}
+                          data-testid={`button-create-visa-${country.id}`}
+                          title="Create Visa Types"
+                        >
+                          <FileText className="w-4 h-4" />
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
