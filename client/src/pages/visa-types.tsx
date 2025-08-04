@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Trash2, Edit, Plus, Upload, ArrowLeft, FileText, Globe } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,16 +31,139 @@ interface VisaType {
   updated_at: string;
 }
 
+interface AttributeItem {
+  id: number;
+  title: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+}
+
 const visaTypeFormSchema = z.object({
   name: z.string().min(1, "Visa type name is required"),
   headings: z.string().min(1, "Headings are required"),
-  process_ids: z.string().optional().default(""),
-  overview_ids: z.string().optional().default(""),
-  note_ids: z.string().optional().default(""),
-  required_document_ids: z.string().optional().default(""),
+  process_ids: z.array(z.string()).optional().default([]),
+  overview_ids: z.array(z.string()).optional().default([]),
+  note_ids: z.array(z.string()).optional().default([]),
+  required_document_ids: z.array(z.string()).optional().default([]),
 });
 
 type VisaTypeFormData = z.infer<typeof visaTypeFormSchema>;
+
+// Mini dialog for creating new attribute items
+interface CreateAttributeDialogProps {
+  type: 'process' | 'overview' | 'note' | 'document';
+  isOpen: boolean;
+  onClose: () => void;
+  onCreated: () => void;
+}
+
+function CreateAttributeDialog({ type, isOpen, onClose, onCreated }: CreateAttributeDialogProps) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const { toast } = useToast();
+
+  const getEndpoint = () => {
+    switch (type) {
+      case 'process': return 'processes';
+      case 'overview': return 'overviews';
+      case 'note': return 'notes';
+      case 'document': return 'required-documents';
+    }
+  };
+
+  const getTypeLabel = () => {
+    switch (type) {
+      case 'process': return 'Visa Process';
+      case 'overview': return 'Visa Overview';
+      case 'note': return 'Note';
+      case 'document': return 'Required Document';
+    }
+  };
+
+  const createMutation = useMutation({
+    mutationFn: async (data: { title: string; description: string }) => {
+      return await apiRequest("POST", `https://spring.rexhad.co/api/admin/${getEndpoint()}/`, data);
+    },
+    onSuccess: () => {
+      toast({ title: "Success", description: `${getTypeLabel()} created successfully` });
+      onCreated();
+      setTitle("");
+      setDescription("");
+      onClose();
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: `Failed to create ${getTypeLabel().toLowerCase()}: ${error.message}`, variant: "destructive" });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    createMutation.mutate({ title: title.trim(), description: description.trim() });
+  };
+
+  const handleClose = () => {
+    setTitle("");
+    setDescription("");
+    onClose();
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Create New {getTypeLabel()}</DialogTitle>
+          <DialogDescription>
+            Add a new {getTypeLabel().toLowerCase()} that you can then select for your visa type.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="text-sm font-medium">Title</label>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={`Enter ${getTypeLabel().toLowerCase()} title`}
+              required
+              data-testid={`input-new-${type}-title`}
+            />
+          </div>
+          
+          <div>
+            <label className="text-sm font-medium">Description</label>
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={`Enter ${getTypeLabel().toLowerCase()} description`}
+              rows={3}
+              data-testid={`input-new-${type}-description`}
+            />
+          </div>
+          
+          <div className="flex justify-end space-x-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleClose}
+              data-testid={`button-cancel-${type}`}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={createMutation.isPending || !title.trim()}
+              data-testid={`button-create-${type}`}
+            >
+              Create {getTypeLabel()}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function VisaTypes() {
   const [, params] = useRoute("/countries/:countryId/visa-types");
@@ -47,6 +172,12 @@ export default function VisaTypes() {
   const [editingVisaType, setEditingVisaType] = useState<VisaType | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [newItemDialogs, setNewItemDialogs] = useState({
+    process: false,
+    overview: false,
+    note: false,
+    document: false,
+  });
   const { toast } = useToast();
   
   const countryId = params?.countryId;
@@ -84,15 +215,36 @@ export default function VisaTypes() {
     },
   });
 
+  // Fetch attribute data for dropdowns
+  const { data: processes = [] } = useQuery<AttributeItem[]>({
+    queryKey: ["https://spring.rexhad.co", "api", "admin", "processes"],
+    enabled: !!token,
+  });
+
+  const { data: overviews = [] } = useQuery<AttributeItem[]>({
+    queryKey: ["https://spring.rexhad.co", "api", "admin", "overviews"],
+    enabled: !!token,
+  });
+
+  const { data: notes = [] } = useQuery<AttributeItem[]>({
+    queryKey: ["https://spring.rexhad.co", "api", "admin", "notes"],
+    enabled: !!token,
+  });
+
+  const { data: documents = [] } = useQuery<AttributeItem[]>({
+    queryKey: ["https://spring.rexhad.co", "api", "admin", "required-documents"],
+    enabled: !!token,
+  });
+
   const form = useForm<VisaTypeFormData>({
     resolver: zodResolver(visaTypeFormSchema),
     defaultValues: {
       name: "",
       headings: "",
-      process_ids: "",
-      overview_ids: "",
-      note_ids: "",
-      required_document_ids: "",
+      process_ids: [],
+      overview_ids: [],
+      note_ids: [],
+      required_document_ids: [],
     },
   });
 
@@ -200,10 +352,10 @@ export default function VisaTypes() {
     const formData = new FormData();
     formData.append("name", data.name);
     formData.append("headings", data.headings);
-    formData.append("process_ids", data.process_ids || "");
-    formData.append("overview_ids", data.overview_ids || "");
-    formData.append("note_ids", data.note_ids || "");
-    formData.append("required_document_ids", data.required_document_ids || "");
+    formData.append("process_ids", data.process_ids?.join(",") || "");
+    formData.append("overview_ids", data.overview_ids?.join(",") || "");
+    formData.append("note_ids", data.note_ids?.join(",") || "");
+    formData.append("required_document_ids", data.required_document_ids?.join(",") || "");
     
     if (selectedFile) {
       formData.append("image", selectedFile);
@@ -220,10 +372,10 @@ export default function VisaTypes() {
     setEditingVisaType(visaType);
     form.setValue("name", visaType.name);
     form.setValue("headings", visaType.headings);
-    form.setValue("process_ids", visaType.process_ids || "");
-    form.setValue("overview_ids", visaType.overview_ids || "");
-    form.setValue("note_ids", visaType.note_ids || "");
-    form.setValue("required_document_ids", visaType.required_document_ids || "");
+    form.setValue("process_ids", visaType.process_ids ? visaType.process_ids.split(",").map(id => id.trim()) : []);
+    form.setValue("overview_ids", visaType.overview_ids ? visaType.overview_ids.split(",").map(id => id.trim()) : []);
+    form.setValue("note_ids", visaType.note_ids ? visaType.note_ids.split(",").map(id => id.trim()) : []);
+    form.setValue("required_document_ids", visaType.required_document_ids ? visaType.required_document_ids.split(",").map(id => id.trim()) : []);
     if (visaType.image) {
       setImagePreview(visaType.image);
     }
@@ -363,20 +515,47 @@ export default function VisaTypes() {
                   />
                 </div>
 
+                {/* Multi-select dropdowns for attributes */}
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="process_ids"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Process IDs</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="e.g., 1,2,3"
-                            {...field}
-                            data-testid="input-process-ids"
-                          />
-                        </FormControl>
+                        <FormLabel className="flex items-center justify-between">
+                          Visa Processes
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setNewItemDialogs(prev => ({ ...prev, process: true }))}
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            Add New
+                          </Button>
+                        </FormLabel>
+                        <div className="space-y-2 max-h-32 overflow-y-auto border rounded p-2">
+                          {processes.map((process) => (
+                            <div key={process.id} className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`process-${process.id}`}
+                                checked={field.value?.includes(process.id.toString()) || false}
+                                onCheckedChange={(checked) => {
+                                  const currentIds = field.value || [];
+                                  if (checked) {
+                                    field.onChange([...currentIds, process.id.toString()]);
+                                  } else {
+                                    field.onChange(currentIds.filter(id => id !== process.id.toString()));
+                                  }
+                                }}
+                                data-testid={`checkbox-process-${process.id}`}
+                              />
+                              <label htmlFor={`process-${process.id}`} className="text-sm">
+                                {process.title}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -387,14 +566,40 @@ export default function VisaTypes() {
                     name="overview_ids"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Overview IDs</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="e.g., 1"
-                            {...field}
-                            data-testid="input-overview-ids"
-                          />
-                        </FormControl>
+                        <FormLabel className="flex items-center justify-between">
+                          Visa Overviews
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setNewItemDialogs(prev => ({ ...prev, overview: true }))}
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            Add New
+                          </Button>
+                        </FormLabel>
+                        <div className="space-y-2 max-h-32 overflow-y-auto border rounded p-2">
+                          {overviews.map((overview) => (
+                            <div key={overview.id} className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`overview-${overview.id}`}
+                                checked={field.value?.includes(overview.id.toString()) || false}
+                                onCheckedChange={(checked) => {
+                                  const currentIds = field.value || [];
+                                  if (checked) {
+                                    field.onChange([...currentIds, overview.id.toString()]);
+                                  } else {
+                                    field.onChange(currentIds.filter(id => id !== overview.id.toString()));
+                                  }
+                                }}
+                                data-testid={`checkbox-overview-${overview.id}`}
+                              />
+                              <label htmlFor={`overview-${overview.id}`} className="text-sm">
+                                {overview.title}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -407,14 +612,40 @@ export default function VisaTypes() {
                     name="note_ids"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Note IDs</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="e.g., 1,2"
-                            {...field}
-                            data-testid="input-note-ids"
-                          />
-                        </FormControl>
+                        <FormLabel className="flex items-center justify-between">
+                          Notes
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setNewItemDialogs(prev => ({ ...prev, note: true }))}
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            Add New
+                          </Button>
+                        </FormLabel>
+                        <div className="space-y-2 max-h-32 overflow-y-auto border rounded p-2">
+                          {notes.map((note) => (
+                            <div key={note.id} className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`note-${note.id}`}
+                                checked={field.value?.includes(note.id.toString()) || false}
+                                onCheckedChange={(checked) => {
+                                  const currentIds = field.value || [];
+                                  if (checked) {
+                                    field.onChange([...currentIds, note.id.toString()]);
+                                  } else {
+                                    field.onChange(currentIds.filter(id => id !== note.id.toString()));
+                                  }
+                                }}
+                                data-testid={`checkbox-note-${note.id}`}
+                              />
+                              <label htmlFor={`note-${note.id}`} className="text-sm">
+                                {note.title}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -425,14 +656,40 @@ export default function VisaTypes() {
                     name="required_document_ids"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Required Document IDs</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="e.g., 1,2"
-                            {...field}
-                            data-testid="input-required-document-ids"
-                          />
-                        </FormControl>
+                        <FormLabel className="flex items-center justify-between">
+                          Required Documents
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setNewItemDialogs(prev => ({ ...prev, document: true }))}
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            Add New
+                          </Button>
+                        </FormLabel>
+                        <div className="space-y-2 max-h-32 overflow-y-auto border rounded p-2">
+                          {documents.map((document) => (
+                            <div key={document.id} className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`document-${document.id}`}
+                                checked={field.value?.includes(document.id.toString()) || false}
+                                onCheckedChange={(checked) => {
+                                  const currentIds = field.value || [];
+                                  if (checked) {
+                                    field.onChange([...currentIds, document.id.toString()]);
+                                  } else {
+                                    field.onChange(currentIds.filter(id => id !== document.id.toString()));
+                                  }
+                                }}
+                                data-testid={`checkbox-document-${document.id}`}
+                              />
+                              <label htmlFor={`document-${document.id}`} className="text-sm">
+                                {document.title}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -485,6 +742,26 @@ export default function VisaTypes() {
             </Form>
           </DialogContent>
         </Dialog>
+
+        {/* Mini dialogs for creating new attribute items */}
+        {Object.entries(newItemDialogs).map(([type, isOpen]) => (
+          <CreateAttributeDialog
+            key={type}
+            type={type as keyof typeof newItemDialogs}
+            isOpen={isOpen}
+            onClose={() => setNewItemDialogs(prev => ({ ...prev, [type]: false }))}
+            onCreated={() => {
+              // Invalidate queries to refresh the dropdown data
+              queryClient.invalidateQueries({ 
+                queryKey: ["https://spring.rexhad.co", "api", "admin", 
+                  type === 'process' ? 'processes' : 
+                  type === 'overview' ? 'overviews' : 
+                  type === 'note' ? 'notes' : 'required-documents'
+                ] 
+              });
+            }}
+          />
+        ))}
       </div>
 
       <Card>
