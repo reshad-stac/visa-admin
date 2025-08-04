@@ -55,9 +55,33 @@ export default function VisaTypes() {
 
   console.log("VisaTypes component rendered", { countryId, countryName, isDialogOpen });
 
-  const { data: visaTypes = [], isLoading } = useQuery<VisaType[]>({
+  // Check if we have authentication token
+  const token = localStorage.getItem('visa_admin_token');
+  if (!token) {
+    console.warn('No authentication token found');
+    return (
+      <div className="p-6">
+        <div className="text-center">
+          <p className="text-red-600">Authentication required. Please log in to access visa types.</p>
+          <Button onClick={() => setLocation("/login")} className="mt-4">
+            Go to Login
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const { data: visaTypes = [], isLoading, error } = useQuery<VisaType[]>({
     queryKey: ["https://spring.rexhad.co", "api", "admin", "countries", countryId, "visa-types"],
-    enabled: !!countryId,
+    enabled: !!countryId && !!token,
+    retry: (failureCount, error) => {
+      console.log('Query error:', error);
+      // Don't retry if it's an auth error
+      if (error?.message?.includes('401') || error?.message?.includes('403')) {
+        return false;
+      }
+      return failureCount < 2;
+    },
   });
 
   const form = useForm<VisaTypeFormData>({
@@ -74,15 +98,28 @@ export default function VisaTypes() {
 
   const createMutation = useMutation({
     mutationFn: async (formData: FormData) => {
+      const token = localStorage.getItem('visa_admin_token');
+      if (!token) {
+        throw new Error('No authentication token found. Please log in again.');
+      }
+
+      console.log('Creating visa type for country:', countryId);
+      console.log('Form data entries:', Array.from(formData.entries()));
+      
       const response = await fetch(`https://spring.rexhad.co/api/admin/countries/${countryId}/visa-types/`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('visa_admin_token')}`,
+          Authorization: `Bearer ${token}`,
         },
         body: formData,
       });
+      
+      console.log('Response status:', response.status);
+      
       if (!response.ok) {
-        throw new Error(`${response.status}: ${response.statusText}`);
+        const errorText = await response.text();
+        console.error('API Error:', errorText);
+        throw new Error(`${response.status}: ${response.statusText} - ${errorText}`);
       }
       return response.json();
     },
@@ -95,21 +132,35 @@ export default function VisaTypes() {
       toast({ title: "Success", description: "Visa type created successfully" });
     },
     onError: (error) => {
+      console.error('Create mutation error:', error);
       toast({ title: "Error", description: `Failed to create visa type: ${error.message}`, variant: "destructive" });
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, formData }: { id: number; formData: FormData }) => {
+      const token = localStorage.getItem('visa_admin_token');
+      if (!token) {
+        throw new Error('No authentication token found. Please log in again.');
+      }
+
+      console.log('Updating visa type:', id, 'for country:', countryId);
+      console.log('Form data entries:', Array.from(formData.entries()));
+      
       const response = await fetch(`https://spring.rexhad.co/api/admin/countries/${countryId}/visa-types/${id}/`, {
         method: "PUT",
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('visa_admin_token')}`,
+          Authorization: `Bearer ${token}`,
         },
         body: formData,
       });
+      
+      console.log('Response status:', response.status);
+      
       if (!response.ok) {
-        throw new Error(`${response.status}: ${response.statusText}`);
+        const errorText = await response.text();
+        console.error('API Error:', errorText);
+        throw new Error(`${response.status}: ${response.statusText} - ${errorText}`);
       }
       return response.json();
     },
@@ -123,6 +174,7 @@ export default function VisaTypes() {
       toast({ title: "Success", description: "Visa type updated successfully" });
     },
     onError: (error) => {
+      console.error('Update mutation error:', error);
       toast({ title: "Error", description: `Failed to update visa type: ${error.message}`, variant: "destructive" });
     },
   });
@@ -141,6 +193,10 @@ export default function VisaTypes() {
   });
 
   const onSubmit = (data: VisaTypeFormData) => {
+    console.log("Form submitted with data:", data);
+    console.log("Selected file:", selectedFile);
+    console.log("Editing visa type:", editingVisaType);
+    
     const formData = new FormData();
     formData.append("name", data.name);
     formData.append("headings", data.headings);
@@ -441,6 +497,19 @@ export default function VisaTypes() {
             <div className="text-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
               <p>Loading visa types...</p>
+            </div>
+          ) : error ? (
+            <div className="text-center py-8 text-red-500">
+              <FileText className="w-12 h-12 mx-auto mb-4 text-red-300" />
+              <p>Failed to load visa types</p>
+              <p className="text-sm">Error: {error.message}</p>
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => window.location.reload()}
+              >
+                Retry
+              </Button>
             </div>
           ) : visaTypes.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
