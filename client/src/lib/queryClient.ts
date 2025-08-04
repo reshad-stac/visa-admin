@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { getAccessToken, refreshAccessToken, clearTokens } from "./auth";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -12,12 +13,44 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  const res = await fetch(url, {
+  const token = getAccessToken();
+  
+  const headers: Record<string, string> = {};
+  
+  if (data) {
+    headers["Content-Type"] = "application/json";
+  }
+  
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  let res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers,
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
+
+  // If we get a 401, try to refresh the token once
+  if (res.status === 401 && token) {
+    try {
+      const newToken = await refreshAccessToken();
+      headers["Authorization"] = `Bearer ${newToken}`;
+      
+      res = await fetch(url, {
+        method,
+        headers,
+        body: data ? JSON.stringify(data) : undefined,
+        credentials: "include",
+      });
+    } catch (error) {
+      // If refresh fails, clear tokens and let the request fail
+      clearTokens();
+      window.location.href = '/login';
+      throw new Error('Authentication failed');
+    }
+  }
 
   await throwIfResNotOk(res);
   return res;
@@ -29,9 +62,40 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey.join("/") as string, {
+    const token = getAccessToken();
+    const url = queryKey.join("/") as string;
+    
+    const headers: Record<string, string> = {};
+    
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    let res = await fetch(url, {
       credentials: "include",
+      headers,
     });
+
+    // If we get a 401, try to refresh the token once
+    if (res.status === 401 && token) {
+      try {
+        const newToken = await refreshAccessToken();
+        headers["Authorization"] = `Bearer ${newToken}`;
+        
+        res = await fetch(url, {
+          credentials: "include",
+          headers,
+        });
+      } catch (error) {
+        if (unauthorizedBehavior === "returnNull") {
+          return null;
+        }
+        // If refresh fails, clear tokens and redirect
+        clearTokens();
+        window.location.href = '/login';
+        throw new Error('Authentication failed');
+      }
+    }
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
       return null;

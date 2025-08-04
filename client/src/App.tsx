@@ -16,6 +16,7 @@ import VisaProcess from "@/pages/attributes/visa-process";
 import VisaOverview from "@/pages/attributes/visa-overview";
 import RequiredDocuments from "@/pages/attributes/required-documents";
 import Sidebar from "@/components/layout/sidebar";
+import ProtectedRoute from "@/components/auth/protected-route";
 
 console.log("App component loading...");
 
@@ -47,14 +48,16 @@ function AppLayout() {
     return <Router />;
   }
   
-  // Show admin layout with sidebar for all other pages
+  // Show admin layout with sidebar for all other pages (protected)
   return (
-    <div className="flex h-screen bg-slate-50">
-      <Sidebar />
-      <main className="flex-1 overflow-auto">
-        <Router />
-      </main>
-    </div>
+    <ProtectedRoute>
+      <div className="flex h-screen bg-slate-50">
+        <Sidebar />
+        <main className="flex-1 overflow-auto">
+          <Router />
+        </main>
+      </div>
+    </ProtectedRoute>
   );
 }
 

@@ -47,7 +47,20 @@ Preferred communication style: Simple, everyday language.
 
 ### Authentication and Authorization
 
-Currently, the system does not implement authentication or authorization mechanisms. All API endpoints are publicly accessible, making this suitable for internal admin tools or requiring external authentication infrastructure.
+**JWT-Based Authentication**: The system now implements JWT-based authentication with the following features:
+
+- **Login/Logout Flow**: Real authentication against external API endpoints (`https://spring.rexhad.co/api/admin/login/` and `/logout/`)
+- **Token Management**: Secure storage of access and refresh tokens in localStorage
+- **Bearer Token Authentication**: All API requests automatically include Bearer tokens in Authorization headers
+- **Token Refresh**: Automatic token refresh on 401 responses to maintain user sessions
+- **Route Protection**: Protected routes redirect unauthenticated users to login page
+- **User Context**: User information extracted from JWT tokens and displayed in sidebar
+
+**Security Features**:
+- Automatic logout on authentication failures
+- Token cleanup on logout
+- Protected route wrapper for admin pages
+- Real-time user profile display with role information (superuser status)
 
 ### Development and Build System
 

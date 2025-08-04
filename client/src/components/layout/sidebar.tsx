@@ -17,6 +17,8 @@ import {
   Layers
 } from "lucide-react";
 import { useState } from "react";
+import { getCurrentUser, logout } from "@/lib/auth";
+import { useToast } from "@/hooks/use-toast";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -35,8 +37,33 @@ const attributesMenuItems = [
 ];
 
 export default function Sidebar() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [isAttributesOpen, setIsAttributesOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const { toast } = useToast();
+  
+  const user = getCurrentUser();
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      toast({
+        title: "Logged Out",
+        description: "You have been successfully logged out.",
+      });
+      setLocation("/login");
+    } catch (error) {
+      console.error("Logout failed:", error);
+      toast({
+        title: "Logout Error",
+        description: "There was an issue logging out. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
   return (
     <aside className="w-64 bg-white shadow-sm border-r border-slate-200 flex flex-col">
@@ -131,13 +158,25 @@ export default function Sidebar() {
       <div className="p-4 border-t border-slate-200">
         <div className="flex items-center space-x-3 px-3 py-2">
           <div className="w-8 h-8 bg-slate-300 rounded-full flex items-center justify-center">
-            <span className="text-sm font-medium text-slate-600">JD</span>
+            <span className="text-sm font-medium text-slate-600">
+              {user?.username?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'U'}
+            </span>
           </div>
           <div className="flex-1">
-            <p className="text-sm font-medium text-slate-900">John Doe</p>
-            <p className="text-xs text-slate-500">Administrator</p>
+            <p className="text-sm font-medium text-slate-900">
+              {user?.username || user?.email || 'User'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {user?.is_superuser ? 'Super Admin' : 'Administrator'}
+            </p>
           </div>
-          <button className="text-slate-400 hover:text-slate-600">
+          <button 
+            className="text-slate-400 hover:text-slate-600 disabled:opacity-50"
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            data-testid="button-logout"
+            title="Logout"
+          >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
