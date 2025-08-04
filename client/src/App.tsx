@@ -17,6 +17,7 @@ import VisaOverview from "@/pages/attributes/visa-overview";
 import RequiredDocuments from "@/pages/attributes/required-documents";
 import Countries from "@/pages/countries";
 import VisaTypes from "@/pages/visa-types";
+import VisaApplications from "@/pages/visa-applications";
 import Sidebar from "@/components/layout/sidebar";
 import ProtectedRoute from "@/components/auth/protected-route";
 
@@ -39,6 +40,7 @@ function Router() {
       <Route path="/attributes/required-documents" component={RequiredDocuments} />
       <Route path="/countries" component={Countries} />
       <Route path="/countries/:countryId/visa-types" component={VisaTypes} />
+      <Route path="/visa-applications" component={VisaApplications} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Applications", href: "/applications", icon: FileText },
+  { name: "Visa Applications", href: "/visa-applications", icon: FileText },
   { name: "Clients", href: "/clients", icon: Users },
   { name: "Countries", href: "/countries", icon: Globe },
   { name: "Documents", href: "/documents", icon: FolderOpen },
