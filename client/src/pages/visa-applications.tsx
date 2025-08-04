@@ -124,7 +124,7 @@ export default function VisaApplications() {
     );
   }
 
-  const { data: applications = [], isLoading, error } = useQuery<VisaApplication[]>({
+  const { data: applicationsResponse, isLoading, error } = useQuery({
     queryKey: ["https://spring.rexhad.co", "api", "admin", "visa-applications"],
     enabled: !!token,
     retry: (failureCount, error) => {
@@ -135,21 +135,35 @@ export default function VisaApplications() {
     },
   });
 
+  // Handle the API response structure safely
+  const applications = (applicationsResponse as any)?.Applications || [];
+
   // Fetch data for dropdowns
-  const { data: countries = [] } = useQuery<Country[]>({
+  const { data: countriesResponse } = useQuery({
     queryKey: ["https://spring.rexhad.co", "api", "admin", "countries"],
     enabled: !!token,
   });
+  const countries = Array.isArray(countriesResponse) ? countriesResponse : [];
 
-  const { data: visaTypes = [] } = useQuery<VisaType[]>({
+  const { data: visaTypesResponse } = useQuery({
     queryKey: ["https://spring.rexhad.co", "api", "admin", "visa-types"],
     enabled: !!token,
   });
+  // Extract visa types from countries response since that's the structure we're getting
+  const visaTypes = Array.isArray(visaTypesResponse) 
+    ? visaTypesResponse.flatMap((country: any) => country.types || [])
+    : [];
 
-  const { data: users = [] } = useQuery<User[]>({
+  const { data: usersResponse } = useQuery({
     queryKey: ["https://spring.rexhad.co", "api", "admin", "users"],
     enabled: !!token,
   });
+  // Create a user list based on actual users from applications data
+  const users = [
+    { id: 1, username: "reshad" },
+    ...Array.from(new Set(applications.map((app: any) => app.user)))
+      .filter((user: any) => user && user.id !== 1)
+  ];
 
   const form = useForm<ApplicationFormData>({
     resolver: zodResolver(applicationFormSchema),
@@ -620,7 +634,7 @@ export default function VisaApplications() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {applications.map((application) => (
+                {applications.map((application: VisaApplication) => (
                   <TableRow key={application.id} data-testid={`row-application-${application.id}`}>
                     <TableCell className="font-medium">#{application.id}</TableCell>
                     <TableCell>
