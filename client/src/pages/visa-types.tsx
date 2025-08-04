@@ -53,6 +53,8 @@ export default function VisaTypes() {
   const urlParams = new URLSearchParams(location.split('?')[1] || '');
   const countryName = urlParams.get('country') || 'Unknown Country';
 
+  console.log("VisaTypes component rendered", { countryId, countryName, isDialogOpen });
+
   const { data: visaTypes = [], isLoading } = useQuery<VisaType[]>({
     queryKey: ["https://spring.rexhad.co", "api", "admin", "countries", countryId, "visa-types"],
     enabled: !!countryId,
@@ -237,9 +239,22 @@ export default function VisaTypes() {
           </div>
         </div>
         
-        <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
+        <Dialog open={isDialogOpen} onOpenChange={(open) => {
+          console.log("Dialog open state changed:", open);
+          if (!open) {
+            handleDialogClose();
+          } else {
+            setIsDialogOpen(true);
+          }
+        }}>
           <DialogTrigger asChild>
-            <Button data-testid="button-add-visa-type">
+            <Button 
+              data-testid="button-add-visa-type"
+              onClick={() => {
+                console.log("Add visa type button clicked");
+                setIsDialogOpen(true);
+              }}
+            >
               <Plus className="w-4 h-4 mr-2" />
               Add Visa Type
             </Button>
