@@ -7,8 +7,16 @@ import {
   FolderOpen, 
   BarChart3, 
   Settings,
-  LogOut
+  LogOut,
+  ChevronDown,
+  ChevronRight,
+  StickyNote,
+  GitBranch,
+  Eye,
+  ClipboardList,
+  Layers
 } from "lucide-react";
+import { useState } from "react";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -19,8 +27,16 @@ const navigation = [
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 
+const attributesMenuItems = [
+  { name: "Notes", href: "/attributes/notes", icon: StickyNote },
+  { name: "Visa Process", href: "/attributes/visa-process", icon: GitBranch },
+  { name: "Visa Overview", href: "/attributes/visa-overview", icon: Eye },
+  { name: "Required Documents", href: "/attributes/required-documents", icon: ClipboardList },
+];
+
 export default function Sidebar() {
   const [location] = useLocation();
+  const [isAttributesOpen, setIsAttributesOpen] = useState(false);
 
   return (
     <aside className="w-64 bg-white shadow-sm border-r border-slate-200 flex flex-col">
@@ -59,6 +75,56 @@ export default function Sidebar() {
             </Link>
           );
         })}
+
+        {/* Attributes Dropdown */}
+        <div className="space-y-1">
+          <button 
+            onClick={() => setIsAttributesOpen(!isAttributesOpen)}
+            className={cn(
+              "w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium transition-colors duration-150",
+              location.startsWith("/attributes")
+                ? "bg-primary/10 text-primary-700"
+                : "text-slate-700 hover:bg-slate-100"
+            )}
+            data-testid="button-attributes-toggle"
+          >
+            <div className="flex items-center space-x-3">
+              <Layers className="w-5 h-5" />
+              <span>Attributes</span>
+            </div>
+            {isAttributesOpen ? (
+              <ChevronDown className="w-4 h-4" />
+            ) : (
+              <ChevronRight className="w-4 h-4" />
+            )}
+          </button>
+          
+          {isAttributesOpen && (
+            <div className="ml-6 space-y-1 border-l-2 border-slate-200 pl-4">
+              {attributesMenuItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = location === item.href;
+                
+                return (
+                  <Link 
+                    key={item.name} 
+                    href={item.href}
+                    className={cn(
+                      "flex items-center space-x-3 px-3 py-2 rounded-lg font-medium transition-colors duration-150 text-sm",
+                      isActive
+                        ? "bg-primary/10 text-primary-700"
+                        : "text-slate-600 hover:bg-slate-100"
+                    )}
+                    data-testid={`link-${item.name.toLowerCase().replace(/\s+/g, '-')}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{item.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </nav>
 
       {/* User Profile */}

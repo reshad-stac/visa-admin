@@ -11,6 +11,10 @@ import Clients from "@/pages/clients";
 import Documents from "@/pages/documents";
 import Reports from "@/pages/reports";
 import Settings from "@/pages/settings";
+import Notes from "@/pages/attributes/notes";
+import VisaProcess from "@/pages/attributes/visa-process";
+import VisaOverview from "@/pages/attributes/visa-overview";
+import RequiredDocuments from "@/pages/attributes/required-documents";
 import Sidebar from "@/components/layout/sidebar";
 
 console.log("App component loading...");
@@ -26,6 +30,10 @@ function Router() {
       <Route path="/documents" component={Documents} />
       <Route path="/reports" component={Reports} />
       <Route path="/settings" component={Settings} />
+      <Route path="/attributes/notes" component={Notes} />
+      <Route path="/attributes/visa-process" component={VisaProcess} />
+      <Route path="/attributes/visa-overview" component={VisaOverview} />
+      <Route path="/attributes/required-documents" component={RequiredDocuments} />
       <Route component={NotFound} />
     </Switch>
   );
