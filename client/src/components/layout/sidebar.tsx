@@ -14,7 +14,8 @@ import {
   GitBranch,
   Eye,
   ClipboardList,
-  Layers
+  Layers,
+  Globe
 } from "lucide-react";
 import { useState } from "react";
 import { getCurrentUser, logout } from "@/lib/auth";
@@ -24,6 +25,7 @@ const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Applications", href: "/applications", icon: FileText },
   { name: "Clients", href: "/clients", icon: Users },
+  { name: "Countries", href: "/countries", icon: Globe },
   { name: "Documents", href: "/documents", icon: FolderOpen },
   { name: "Reports", href: "/reports", icon: BarChart3 },
   { name: "Settings", href: "/settings", icon: Settings },
