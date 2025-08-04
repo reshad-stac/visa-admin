@@ -179,7 +179,9 @@ export default function VisaApplications() {
 
   const createMutation = useMutation({
     mutationFn: async (data: ApplicationFormData) => {
-      return await apiRequest("POST", `https://spring.rexhad.co/api/admin/visa-applications/`, data);
+      console.log("Create request data:", data);
+      const response = await apiRequest("POST", `https://spring.rexhad.co/api/admin/visa-applications/`, data);
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["https://spring.rexhad.co", "api", "admin", "visa-applications"] });
@@ -187,14 +189,17 @@ export default function VisaApplications() {
       form.reset();
       toast({ title: "Success", description: "Visa application created successfully" });
     },
-    onError: (error) => {
+    onError: (error: any) => {
+      console.error("Create error:", error);
       toast({ title: "Error", description: `Failed to create visa application: ${error.message}`, variant: "destructive" });
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: ApplicationFormData }) => {
-      return await apiRequest("PUT", `https://spring.rexhad.co/api/admin/visa-applications/${id}/`, data);
+      console.log("Update request data:", data);
+      const response = await apiRequest("PUT", `https://spring.rexhad.co/api/admin/visa-applications/${id}/`, data);
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["https://spring.rexhad.co", "api", "admin", "visa-applications"] });
@@ -203,7 +208,8 @@ export default function VisaApplications() {
       form.reset();
       toast({ title: "Success", description: "Visa application updated successfully" });
     },
-    onError: (error) => {
+    onError: (error: any) => {
+      console.error("Update error:", error);
       toast({ title: "Error", description: `Failed to update visa application: ${error.message}`, variant: "destructive" });
     },
   });
